@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor de Pedidos y Reviews - Amazon</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Configuración de Tailwind para modo oscuro por clase y fuente Inter -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Ajustes suaves para scrollbars y transiciones */
+        body { font-family: 'Inter', system-ui, sans-serif; }
+        .tab-active {
+            border-bottom: 2px solid #2563eb;
+            color: #2563eb;
+        }
+        .dark .tab-active {
+            border-bottom: 2px solid #60a5fa;
+            color: #60a5fa;
+        }
+        /* Animación suave para el modal y toasts */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
+    </style>
+    <meta name="theme-color" content="#2563eb">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+    <link rel="apple-touch-icon" href="./icons/icon.svg">
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 min-h-screen transition-colors duration-200 flex flex-col">
+
+    <!-- Cabecera Principal -->
+    <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                    <!-- Icono SVG: Caja/Paquete -->
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white leading-tight">Control de Reviews</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">Pedidos, fechas y reembolsos de Amazon</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Botón Tema Claro / Oscuro -->
+                <button id="themeToggleBtn" type="button" title="Cambiar tema claro/oscuro"
+                    class="p-2 rounded-xl text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-700 transition-colors">
+                    <svg id="sunIcon" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+                    </svg>
+                    <svg id="moonIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+                    </svg>
+                </button>
+
+                <!-- Botón Añadir Nuevo Pedido -->
+                <button id="newOrderBtn" type="button"
+                    class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-semibold px-3.5 sm:px-4 py-2 rounded-xl shadow-sm transition-all">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    <span>Nuevo pedido</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full flex-1 space-y-6">
+
+        <!-- 1. Panel Superior de Resumen (Métricas) -->
+        <section aria-label="Resumen de métricas" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Dinero adelantado -->
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm flex items-start justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Adelantado / Pendiente</p>
+                    <p id="metricPendingMoney" class="text-2xl font-bold text-slate-900 dark:text-white mt-1.5">0,00 €</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">En pedidos activos</p>
+                </div>
+                <div class="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- Dinero recuperado -->
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm flex items-start justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Recuperado / Cobrado</p>
+                    <p id="metricRecoveredMoney" class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1.5">0,00 €</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">En pedidos archivados</p>
+                </div>
+                <div class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- Reviews urgentes / próximas -->
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm flex items-start justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Reviews Urgentes</p>
+                    <p id="metricUrgentReviews" class="text-2xl font-bold text-slate-900 dark:text-white mt-1.5">0</p>
+                    <p id="metricUrgentSubtext" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Vencidas o en ≤ 2 días</p>
+                </div>
+                <div id="metricUrgentIconWrap" class="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- Pedidos activos -->
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm flex items-start justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Pedidos Activos</p>
+                    <p id="metricActiveCount" class="text-2xl font-bold text-slate-900 dark:text-white mt-1.5">0</p>
+                    <p id="metricArchivedSubtext" class="text-xs text-slate-500 dark:text-slate-400 mt-1">0 archivados</p>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                    </svg>
+                </div>
+            </div>
+        </section>
+
+        <!-- Barra de Pestañas, Buscador, Ordenación y Herramientas -->
+        <section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+            <!-- Fila de Pestañas y Acciones de Datos -->
+            <div class="px-4 sm:px-6 pt-3 border-b border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div class="flex items-center gap-6" role="tablist">
+                    <button id="tabActive" type="button" role="tab"
+                        class="pb-3 text-sm font-semibold tab-active flex items-center gap-2 transition-colors">
+                        <span>Activos</span>
+                        <span id="badgeActiveCount" class="px-2 py-0.5 text-xs rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300">0</span>
+                    </button>
+                    <button id="tabArchived" type="button" role="tab"
+                        class="pb-3 text-sm font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 flex items-center gap-2 transition-colors">
+                        <span>Archivados / Pagados</span>
+                        <span id="badgeArchivedCount" class="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">0</span>
+                    </button>
+                </div>
+
+                <!-- Utilidades de Copia de Seguridad y Exportación -->
+                <div class="flex items-center gap-2 pb-3 flex-wrap">
+                    <button id="exportCsvBtn" type="button" title="Exportar a Excel (CSV)"
+                        class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                        </svg>
+                        CSV
+                    </button>
+                    <button id="exportJsonBtn" type="button" title="Descargar copia de seguridad JSON"
+                        class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
+                        </svg>
+                        Exportar JSON
+                    </button>
+                    <label for="importJsonInput" title="Restaurar desde archivo JSON"
+                        class="cursor-pointer inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                        </svg>
+                        Importar
+                        <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden">
+                    </label>
+                </div>
+            </div>
+
+            <!-- Barra de Búsqueda y Ordenación -->
+            <div class="p-4 sm:px-6 bg-slate-50/70 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row gap-3">
+                <div class="relative flex-1">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                    <input id="searchInput" type="text" placeholder="Buscar por producto o notas..."
+                        class="w-full pl-9 pr-4 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <label for="sortSelect" class="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">Ordenar por:</label>
+                    <select id="sortSelect"
+                        class="text-sm rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="reviewDateAsc">Review más próxima</option>
+                        <option value="buyDateDesc">Compra más reciente</option>
+                        <option value="buyDateAsc">Compra más antigua</option>
+                        <option value="priceDesc">Mayor importe</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Contenedor de la Lista de Pedidos -->
+            <div id="ordersList" class="p-4 sm:p-6 space-y-4">
+                <!-- Se renderiza dinámicamente con JS -->
+            </div>
+        </section>
+    </main>
+
+    <!-- Pie de página -->
+    <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 w-full text-center text-xs text-slate-400 dark:text-slate-500">
+        Tus datos se guardan automáticamente en este navegador (localStorage). Recuerda hacer una copia JSON de vez en cuando si cambias de dispositivo.
+    </footer>
+
+    <!-- Modal: Añadir / Editar Pedido -->
+    <div id="orderModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 w-full max-w-2xl max-h-[92vh] overflow-y-auto animate-fade-in">
+            <div class="sticky top-0 bg-white dark:bg-slate-800 px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between z-10">
+                <h2 id="modalTitle" class="text-lg font-bold text-slate-900 dark:text-white">Nuevo pedido</h2>
+                <button id="closeModalBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-700">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <form id="orderForm" class="p-6 space-y-5">
+                <input type="hidden" id="orderId">
+
+                <!-- Producto -->
+                <div>
+                    <label for="productInput" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                        Producto que compro <span class="text-red-500">*</span>
+                    </label>
+                    <input id="productInput" type="text" required placeholder="Ej. Auriculares inalámbricos Bluetooth"
+                        class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+
+                <!-- Fila: Precio y Tipo de Review -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="priceInput" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                            Cuánto pago por él (€) <span class="text-red-500">*</span>
+                        </label>
+                        <input id="priceInput" type="number" step="0.01" min="0" required placeholder="0.00"
+                            class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+
+                    <div>
+                        <label for="photoSelect" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                            Tipo de review
+                        </label>
+                        <select id="photoSelect"
+                            class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="Sin foto">Sin foto</option>
+                            <option value="Con foto">Con foto</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Fila: Fecha compra y Fecha límite review -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="buyDateInput" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                            Fecha en la que lo compro <span class="text-red-500">*</span>
+                        </label>
+                        <input id="buyDateInput" type="date" required
+                            class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+
+                    <div>
+                        <label for="reviewDueDateInput" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                            Cuándo tengo que hacer la review <span class="text-red-500">*</span>
+                        </label>
+                        <input id="reviewDueDateInput" type="date" required
+                            class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+
+                <!-- Bloque Seguimiento (Fechas opcionales) -->
+                <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-3">
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Seguimiento (opcional, puedes rellenarlo más tarde)</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label for="publishedDateInput" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                Review publicada
+                            </label>
+                            <input id="publishedDateInput" type="date"
+                                class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label for="sentDateInput" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                Review enviada
+                            </label>
+                            <input id="sentDateInput" type="date"
+                                class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label for="paidDateInput" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                                Review pagada
+                            </label>
+                            <input id="paidDateInput" type="date"
+                                class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Notas -->
+                <div>
+                    <label for="notesInput" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                        Notas adicionales (opcional)
+                    </label>
+                    <textarea id="notesInput" rows="2" placeholder="Ej. Contacto, tienda, PayPal o enlace del producto..."
+                        class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                </div>
+
+                <!-- Botones -->
+                <div class="flex items-center justify-end gap-3 pt-2 border-t border-slate-200 dark:border-slate-700">
+                    <button id="cancelModalBtn" type="button"
+                        class="px-4 py-2 text-sm font-medium rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit"
+                        class="px-5 py-2 text-sm font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors">
+                        Guardar pedido
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmación Personalizado (sin confirm() nativo) -->
+    <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 w-full max-w-sm p-6 animate-fade-in">
+            <h3 id="confirmTitle" class="text-base font-bold text-slate-900 dark:text-white">Confirmar acción</h3>
+            <p id="confirmMessage" class="text-sm text-slate-600 dark:text-slate-300 mt-2"></p>
+            <div class="flex items-center justify-end gap-2 mt-5">
+                <button id="confirmCancelBtn" type="button"
+                    class="px-3.5 py-2 text-sm font-medium rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+                    Cancelar
+                </button>
+                <button id="confirmOkBtn" type="button"
+                    class="px-4 py-2 text-sm font-semibold rounded-xl bg-red-600 hover:bg-red-700 text-white transition-colors">
+                    Eliminar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contenedor de Notificaciones (Toast) -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // Claves de almacenamiento local
+            const STORAGE_KEY = 'amazon_reviews_tracker_v1';
+            const THEME_KEY = 'amazon_reviews_theme_v1';
+
+            // Estado de la aplicación
+            let orders = [];
+            let activeTab = 'active'; // 'active' | 'archived'
+            let confirmCallback = null;
+
+            // Referencias al DOM
+            const els = {
+                themeToggleBtn: document.getElementById('themeToggleBtn'),
+                sunIcon: document.getElementById('sunIcon'),
+                moonIcon: document.getElementById('moonIcon'),
+                newOrderBtn: document.getElementById('newOrderBtn'),
+                // Métricas
+                metricPendingMoney: document.getElementById('metricPendingMoney'),
+                metricRecoveredMoney: document.getElementById('metricRecoveredMoney'),
+                metricUrgentReviews: document.getElementById('metricUrgentReviews'),
+                metricUrgentSubtext: document.getElementById('metricUrgentSubtext'),
+                metricUrgentIconWrap: document.getElementById('metricUrgentIconWrap'),
+                metricActiveCount: document.getElementById('metricActiveCount'),
+                metricArchivedSubtext: document.getElementById('metricArchivedSubtext'),
+                // Pestañas y controles
+                tabActive: document.getElementById('tabActive'),
+                tabArchived: document.getElementById('tabArchived'),
+                badgeActiveCount: document.getElementById('badgeActiveCount'),
+                badgeArchivedCount: document.getElementById('badgeArchivedCount'),
+                searchInput: document.getElementById('searchInput'),
+                sortSelect: document.getElementById('sortSelect'),
+                ordersList: document.getElementById('ordersList'),
+                // Export/Import
+                exportCsvBtn: document.getElementById('exportCsvBtn'),
+                exportJsonBtn: document.getElementById('exportJsonBtn'),
+                importJsonInput: document.getElementById('importJsonInput'),
+                // Modal Pedido
+                orderModal: document.getElementById('orderModal'),
+                modalTitle: document.getElementById('modalTitle'),
+                closeModalBtn: document.getElementById('closeModalBtn'),
+                cancelModalBtn: document.getElementById('cancelModalBtn'),
+                orderForm: document.getElementById('orderForm'),
+                orderId: document.getElementById('orderId'),
+                productInput: document.getElementById('productInput'),
+                priceInput: document.getElementById('priceInput'),
+                photoSelect: document.getElementById('photoSelect'),
+                buyDateInput: document.getElementById('buyDateInput'),
+                reviewDueDateInput: document.getElementById('reviewDueDateInput'),
+                publishedDateInput: document.getElementById('publishedDateInput'),
+                sentDateInput: document.getElementById('sentDateInput'),
+                paidDateInput: document.getElementById('paidDateInput'),
+                notesInput: document.getElementById('notesInput'),
+                // Modal Confirmación
+                confirmModal: document.getElementById('confirmModal'),
+                confirmTitle: document.getElementById('confirmTitle'),
+                confirmMessage: document.getElementById('confirmMessage'),
+                confirmCancelBtn: document.getElementById('confirmCancelBtn'),
+                confirmOkBtn: document.getElementById('confirmOkBtn'),
+                // Toasts
+                toastContainer: document.getElementById('toastContainer'),
+            };
+
+            // Utilidades de fecha y formato
+            function getTodayISO() {
+                const now = new Date();
+                const offset = now.getTimezoneOffset();
+                const local = new Date(now.getTime() - (offset * 60 * 1000));
+                return local.toISOString().split('T')[0];
+            }
+
+            function addDaysISO(dateStr, days) {
+                const d = dateStr ? new Date(dateStr + 'T00:00:00') : new Date();
+                d.setDate(d.getDate() + days);
+                const offset = d.getTimezoneOffset();
+                const local = new Date(d.getTime() - (offset * 60 * 1000));
+                return local.toISOString().split('T')[0];
+            }
+
+            function formatCurrency(val) {
+                const num = Number(val) || 0;
+                return num.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+            }
+
+            function formatDateShort(dateStr) {
+                if (!dateStr) return '—';
+                const parts = dateStr.split('-');
+                if (parts.length !== 3) return dateStr;
+                return `${parts[2]}/${parts[1]}/${parts[0]}`;
+            }
+
+            function getDaysDiffFromToday(dateStr) {
+                if (!dateStr) return null;
+                const today = new Date(getTodayISO() + 'T00:00:00');
+                const target = new Date(dateStr + 'T00:00:00');
+                return Math.round((target - today) / (1000 * 60 * 60 * 24));
+            }
+
+            function escapeHtml(str) {
+                return String(str || '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function generateId() {
+                return 'ord_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+            }
+
+            // Notificaciones Toast
+            function showToast(message, type = 'success') {
+                const colors = {
+                    success: 'bg-emerald-600 text-white',
+                    info: 'bg-blue-600 text-white',
+                    warning: 'bg-amber-500 text-white',
+                    error: 'bg-red-600 text-white'
+                };
+                const toast = document.createElement('div');
+                toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium animate-fade-in ${colors[type] || colors.info}`;
+                toast.textContent = message;
+                els.toastContainer.appendChild(toast);
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    toast.style.transition = 'opacity 0.25s ease';
+                    setTimeout(() => toast.remove(), 250);
+                }, 2600);
+            }
+
+            // Gestión de Tema Claro / Oscuro
+            function initTheme() {
+                try {
+                    const saved = localStorage.getItem(THEME_KEY);
+                    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                    if (saved === 'dark' || (!saved && prefersDark)) {
+                        document.documentElement.classList.add('dark');
+                    }
+                    updateThemeIcons();
+                } catch (e) {
+                    console.warn('No se pudo leer el tema:', e);
+                }
+            }
+
+            function toggleTheme() {
+                const isDark = document.documentElement.classList.toggle('dark');
+                try {
+                    localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+                } catch (e) { /* ignorar */ }
+                updateThemeIcons();
+            }
+
+            function updateThemeIcons() {
+                const isDark = document.documentElement.classList.contains('dark');
+                els.sunIcon.classList.toggle('hidden', !isDark);
+                els.moonIcon.classList.toggle('hidden', isDark);
+            }
+
+            // Carga y guardado en localStorage
+            function loadOrders() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    orders = raw ? JSON.parse(raw) : [];
+                    if (!Array.isArray(orders)) orders = [];
+                } catch (e) {
+                    console.error('Error al cargar pedidos:', e);
+                    orders = [];
+                }
+            }
+
+            function saveOrders() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+                } catch (e) {
+                    console.error('Error al guardar pedidos:', e);
+                    showToast('Error al guardar en el navegador', 'error');
+                }
+            }
+
+            // Estado de urgencia de la fecha límite de review
+            function getUrgencyInfo(order) {
+                if (order.archived) {
+                    return {
+                        label: 'Archivado / Pagado',
+                        badgeClass: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+                        borderClass: 'border-l-emerald-500',
+                        isUrgent: false
+                    };
+                }
+                // Si ya envió o publicó la review, mostrar estado tranquilo
+                if (order.sentDate) {
+                    return {
+                        label: 'Review enviada (esperando pago)',
+                        badgeClass: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
+                        borderClass: 'border-l-blue-500',
+                        isUrgent: false
+                    };
+                }
+                const diff = getDaysDiffFromToday(order.reviewDueDate);
+                if (diff === null) {
+                    return {
+                        label: 'Sin fecha límite',
+                        badgeClass: 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300',
+                        borderClass: 'border-l-slate-300 dark:border-l-slate-600',
+                        isUrgent: false
+                    };
+                }
+                if (diff < 0) {
+                    return {
+                        label: `Vencida hace ${Math.abs(diff)} ${Math.abs(diff) === 1 ? 'día' : 'días'}`,
+                        badgeClass: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
+                        borderClass: 'border-l-red-500',
+                        isUrgent: true
+                    };
+                }
+                if (diff === 0) {
+                    return {
+                        label: '¡Toca hoy!',
+                        badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+                        borderClass: 'border-l-amber-500',
+                        isUrgent: true
+                    };
+                }
+                if (diff <= 2) {
+                    return {
+                        label: `En ${diff} ${diff === 1 ? 'día' : 'días'}`,
+                        badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+                        borderClass: 'border-l-amber-500',
+                        isUrgent: true
+                    };
+                }
+                return {
+                    label: `En ${diff} días`,
+                    badgeClass: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
+                    borderClass: 'border-l-blue-500',
+                    isUrgent: false
+                };
+            }
+
+            // Actualizar métricas superiores y contadores
+            function updateMetrics() {
+                const active = orders.filter(o => !o.archived);
+                const archived = orders.filter(o => o.archived);
+
+                const pendingMoney = active.reduce((sum, o) => sum + (Number(o.price) || 0), 0);
+                const recoveredMoney = archived.reduce((sum, o) => sum + (Number(o.price) || 0), 0);
+                const urgentCount = active.filter(o => getUrgencyInfo(o).isUrgent).length;
+
+                els.metricPendingMoney.textContent = formatCurrency(pendingMoney);
+                els.metricRecoveredMoney.textContent = formatCurrency(recoveredMoney);
+                els.metricUrgentReviews.textContent = urgentCount;
+                els.metricActiveCount.textContent = active.length;
+                els.metricArchivedSubtext.textContent = `${archived.length} ${archived.length === 1 ? 'archivado' : 'archivados'}`;
+
+                els.badgeActiveCount.textContent = active.length;
+                els.badgeArchivedCount.textContent = archived.length;
+
+                if (urgentCount > 0) {
+                    els.metricUrgentReviews.className = 'text-2xl font-bold text-red-600 dark:text-red-400 mt-1.5';
+                    els.metricUrgentIconWrap.className = 'p-2.5 rounded-xl bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400';
+                } else {
+                    els.metricUrgentReviews.className = 'text-2xl font-bold text-slate-900 dark:text-white mt-1.5';
+                    els.metricUrgentIconWrap.className = 'p-2.5 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400';
+                }
+            }
+
+            // Construir barra de progreso del ciclo
+            function renderProgressSteps(order) {
+                const steps = [
+                    { name: 'Comprado', done: Boolean(order.buyDate), date: order.buyDate },
+                    { name: 'Publicada', done: Boolean(order.publishedDate), date: order.publishedDate },
+                    { name: 'Enviada', done: Boolean(order.sentDate), date: order.sentDate },
+                    { name: 'Pagada', done: Boolean(order.paidDate), date: order.paidDate },
+                ];
+
+                return `
+                    <div class="flex items-center gap-1 sm:gap-2 overflow-x-auto pb-1">
+                        ${steps.map((step, idx) => `
+                            <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+                                <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${
+                                    step.done
+                                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+                                        : 'bg-slate-100 text-slate-400 dark:bg-slate-700/70 dark:text-slate-400'
+                                }">
+                                    <span class="w-3.5 h-3.5 rounded-full flex items-center justify-center ${
+                                        step.done ? 'bg-emerald-500 text-white' : 'bg-slate-300 dark:bg-slate-600 text-transparent'
+                                    }">
+                                        <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                                        </svg>
+                                    </span>
+                                    <span>${step.name}</span>
+                                </div>
+                                ${idx < steps.length - 1 ? `<span class="w-3 sm:w-5 h-0.5 ${step.done ? 'bg-emerald-400' : 'bg-slate-200 dark:bg-slate-700'}"></span>` : ''}
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            }
+
+            // Renderizar la lista de pedidos filtrada y ordenada
+            function renderOrders() {
+                updateMetrics();
+
+                const query = els.searchInput.value.trim().toLowerCase();
+                const sortBy = els.sortSelect.value;
+
+                let list = orders.filter(o => activeTab === 'active' ? !o.archived : Boolean(o.archived));
+
+                if (query) {
+                    list = list.filter(o =>
+                        (o.product || '').toLowerCase().includes(query) ||
+                        (o.notes || '').toLowerCase().includes(query)
+                    );
+                }
+
+                list.sort((a, b) => {
+                    if (sortBy === 'reviewDateAsc') {
+                        return (a.reviewDueDate || '9999-12-31').localeCompare(b.reviewDueDate || '9999-12-31');
+                    }
+                    if (sortBy === 'buyDateDesc') {
+                        return (b.buyDate || '').localeCompare(a.buyDate || '');
+                    }
+                    if (sortBy === 'buyDateAsc') {
+                        return (a.buyDate || '').localeCompare(b.buyDate || '');
+                    }
+                    if (sortBy === 'priceDesc') {
+                        return (Number(b.price) || 0) - (Number(a.price) || 0);
+                    }
+                    return 0;
+                });
+
+                if (list.length === 0) {
+                    renderEmptyState(query);
+                    return;
+                }
+
+                els.ordersList.innerHTML = list.map(order => {
+                    const urgency = getUrgencyInfo(order);
+                    const hasPhoto = order.photoType === 'Con foto';
+
+                    return `
+                        <article class="bg-white dark:bg-slate-900/70 rounded-2xl border border-slate-200 dark:border-slate-700 border-l-4 ${urgency.borderClass} p-4 sm:p-5 shadow-sm hover:shadow-md transition-shadow animate-fade-in">
+                            <!-- Cabecera de la tarjeta -->
+                            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                                <div class="space-y-1.5 min-w-0 flex-1">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${urgency.badgeClass}">
+                                            ${escapeHtml(urgency.label)}
+                                        </span>
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                                            hasPhoto
+                                                ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300'
+                                                : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                                        }">
+                                            ${hasPhoto ? '📷 Con foto' : 'Sin foto'}
+                                        </span>
+                                    </div>
+                                    <h3 class="text-base font-bold text-slate-900 dark:text-white break-words">${escapeHtml(order.product)}</h3>
+                                    ${order.notes ? `<p class="text-xs text-slate-500 dark:text-slate-400 break-words">${escapeHtml(order.notes)}</p>` : ''}
+                                </div>
+
+                                <div class="flex sm:flex-col items-center sm:items-end justify-between gap-1 shrink-0">
+                                    <span class="text-lg font-bold text-slate-900 dark:text-white">${formatCurrency(order.price)}</span>
+                                    <div class="text-xs text-slate-500 dark:text-slate-400 sm:text-right">
+                                        <div>Compra: <strong class="text-slate-700 dark:text-slate-300">${formatDateShort(order.buyDate)}</strong></div>
+                                        <div>Límite review: <strong class="text-slate-700 dark:text-slate-300">${formatDateShort(order.reviewDueDate)}</strong></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Barra de progreso del ciclo -->
+                            <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/80">
+                                ${renderProgressSteps(order)}
+                            </div>
+
+                            <!-- Edición rápida de fechas de seguimiento -->
+                            <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
+                                <div>
+                                    <label class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">Publicada</label>
+                                    <input type="date" data-action="quickDate" data-id="${order.id}" data-field="publishedDate" value="${escapeHtml(order.publishedDate || '')}"
+                                        class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">Enviada</label>
+                                    <input type="date" data-action="quickDate" data-id="${order.id}" data-field="sentDate" value="${escapeHtml(order.sentDate || '')}"
+                                        class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">Pagada</label>
+                                    <input type="date" data-action="quickDate" data-id="${order.id}" data-field="paidDate" value="${escapeHtml(order.paidDate || '')}"
+                                        class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                            </div>
+
+                            <!-- Acciones de la tarjeta -->
+                            <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <button type="button" data-action="edit" data-id="${order.id}"
+                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+                                        Editar
+                                    </button>
+                                    <button type="button" data-action="delete" data-id="${order.id}"
+                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors">
+                                        Eliminar
+                                    </button>
+                                </div>
+
+                                ${!order.archived ? `
+                                    <button type="button" data-action="archive" data-id="${order.id}"
+                                        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                                        </svg>
+                                        Marcar como pagado y archivar
+                                    </button>
+                                ` : `
+                                    <button type="button" data-action="restore" data-id="${order.id}"
+                                        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors">
+                                        Restaurar a Activos
+                                    </button>
+                                `}
+                            </div>
+                        </article>
+                    `;
+                }).join('');
+            }
+
+            // Estado vacío amigable
+            function renderEmptyState(query) {
+                if (query) {
+                    els.ordersList.innerHTML = `
+                        <div class="text-center py-12 px-4">
+                            <p class="text-sm font-medium text-slate-600 dark:text-slate-300">No se encontraron pedidos para "${escapeHtml(query)}"</p>
+                            <button type="button" id="clearSearchBtn" class="mt-3 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline">Limpiar búsqueda</button>
+                        </div>
+                    `;
+                    document.getElementById('clearSearchBtn')?.addEventListener('click', () => {
+                        els.searchInput.value = '';
+                        renderOrders();
+                    });
+                    return;
+                }
+
+                if (activeTab === 'active') {
+                    els.ordersList.innerHTML = `
+                        <div class="text-center py-12 px-4 space-y-3">
+                            <div class="w-12 h-12 mx-auto rounded-2xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <p class="text-base font-semibold text-slate-800 dark:text-slate-100">No tienes pedidos activos</p>
+                                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Añade tu primer pedido de Amazon o carga ejemplos para probar cómo funciona.</p>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+                                <button type="button" id="emptyNewOrderBtn" class="px-4 py-2 text-sm font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors">
+                                    + Añadir pedido
+                                </button>
+                                <button type="button" id="loadSampleBtn" class="px-4 py-2 text-sm font-medium rounded-xl border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+                                    Cargar pedidos de ejemplo
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                    document.getElementById('emptyNewOrderBtn')?.addEventListener('click', () => openOrderModal());
+                    document.getElementById('loadSampleBtn')?.addEventListener('click', loadSampleOrders);
+                } else {
+                    els.ordersList.innerHTML = `
+                        <div class="text-center py-12 px-4">
+                            <p class="text-base font-semibold text-slate-700 dark:text-slate-200">Aún no hay pedidos archivados</p>
+                            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Cuando marques un pedido como pagado y archivado aparecerá aquí.</p>
+                        </div>
+                    `;
+                }
+            }
+
+            // Cargar 2 pedidos de ejemplo
+            function loadSampleOrders() {
+                const today = getTodayISO();
+                orders.push(
+                    {
+                        id: generateId(),
+                        product: 'Auriculares Inalámbricos Cancelación de Ruido',
+                        buyDate: addDaysISO(today, -6),
+                        price: 39.99,
+                        reviewDueDate: addDaysISO(today, 1),
+                        photoType: 'Con foto',
+                        publishedDate: '',
+                        sentDate: '',
+                        paidDate: '',
+                        notes: 'Ejemplo: pedir reembolso por PayPal cuando esté publicada.',
+                        archived: false
+                    },
+                    {
+                        id: generateId(),
+                        product: 'Lámpara de Escritorio LED Regulable',
+                        buyDate: addDaysISO(today, -15),
+                        price: 24.50,
+                        reviewDueDate: addDaysISO(today, -5),
+                        photoType: 'Sin foto',
+                        publishedDate: addDaysISO(today, -4),
+                        sentDate: addDaysISO(today, -4),
+                        paidDate: addDaysISO(today, -1),
+                        notes: 'Ejemplo de pedido ya cobrado y archivado.',
+                        archived: true
+                    }
+                );
+                saveOrders();
+                renderOrders();
+                showToast('Se han cargado 2 pedidos de ejemplo', 'info');
+            }
+
+            // Modal Añadir / Editar
+            function openOrderModal(order = null) {
+                els.orderForm.reset();
+                if (order) {
+                    els.modalTitle.textContent = 'Editar pedido';
+                    els.orderId.value = order.id;
+                    els.productInput.value = order.product || '';
+                    els.priceInput.value = order.price != null ? order.price : '';
+                    els.photoSelect.value = order.photoType || 'Sin foto';
+                    els.buyDateInput.value = order.buyDate || getTodayISO();
+                    els.reviewDueDateInput.value = order.reviewDueDate || addDaysISO(getTodayISO(), 7);
+                    els.publishedDateInput.value = order.publishedDate || '';
+                    els.sentDateInput.value = order.sentDate || '';
+                    els.paidDateInput.value = order.paidDate || '';
+                    els.notesInput.value = order.notes || '';
+                } else {
+                    const today = getTodayISO();
+                    els.modalTitle.textContent = 'Nuevo pedido';
+                    els.orderId.value = '';
+                    els.buyDateInput.value = today;
+                    els.reviewDueDateInput.value = addDaysISO(today, 7);
+                    els.photoSelect.value = 'Sin foto';
+                }
+                els.orderModal.classList.remove('hidden');
+                els.orderModal.classList.add('flex');
+                setTimeout(() => els.productInput.focus(), 50);
+            }
+
+            function closeOrderModal() {
+                els.orderModal.classList.add('hidden');
+                els.orderModal.classList.remove('flex');
+            }
+
+            function handleFormSubmit(e) {
+                e.preventDefault();
+                const id = els.orderId.value;
+                const data = {
+                    product: els.productInput.value.trim(),
+                    price: parseFloat(els.priceInput.value) || 0,
+                    photoType: els.photoSelect.value,
+                    buyDate: els.buyDateInput.value,
+                    reviewDueDate: els.reviewDueDateInput.value,
+                    publishedDate: els.publishedDateInput.value,
+                    sentDate: els.sentDateInput.value,
+                    paidDate: els.paidDateInput.value,
+                    notes: els.notesInput.value.trim(),
+                };
+
+                if (!data.product) {
+                    showToast('Escribe el nombre del producto', 'warning');
+                    return;
+                }
+
+                if (id) {
+                    const idx = orders.findIndex(o => o.id === id);
+                    if (idx !== -1) {
+                        orders[idx] = { ...orders[idx], ...data };
+                        showToast('Pedido actualizado');
+                    }
+                } else {
+                    orders.push({ id: generateId(), ...data, archived: false });
+                    showToast('Pedido añadido');
+                }
+
+                saveOrders();
+                closeOrderModal();
+                renderOrders();
+            }
+
+            // Modal Confirmación personalizado
+            function openConfirm(title, message, onConfirm) {
+                els.confirmTitle.textContent = title;
+                els.confirmMessage.textContent = message;
+                confirmCallback = onConfirm;
+                els.confirmModal.classList.remove('hidden');
+                els.confirmModal.classList.add('flex');
+            }
+
+            function closeConfirm() {
+                confirmCallback = null;
+                els.confirmModal.classList.add('hidden');
+                els.confirmModal.classList.remove('flex');
+            }
+
+            // Exportar CSV compatible con Excel (UTF-8 BOM + separador ;)
+            function exportCSV() {
+                if (orders.length === 0) {
+                    showToast('No hay pedidos para exportar', 'warning');
+                    return;
+                }
+                const headers = ['Estado', 'Producto', 'Precio (€)', 'Tipo Review', 'Fecha Compra', 'Límite Review', 'Fecha Publicada', 'Fecha Enviada', 'Fecha Pagada', 'Notas'];
+                const escapeCsv = (val) => `"${String(val || '').replace(/"/g, '""')}"`;
+
+                const rows = orders.map(o => [
+                    o.archived ? 'Archivado/Pagado' : 'Activo',
+                    o.product,
+                    (Number(o.price) || 0).toFixed(2).replace('.', ','),
+                    o.photoType,
+                    o.buyDate,
+                    o.reviewDueDate,
+                    o.publishedDate || '',
+                    o.sentDate || '',
+                    o.paidDate || '',
+                    o.notes || ''
+                ].map(escapeCsv).join(';'));
+
+                const csvContent = '\uFEFF' + [headers.map(escapeCsv).join(';'), ...rows].join('\r\n');
+                downloadFile(csvContent, `pedidos-reviews-${getTodayISO()}.csv`, 'text/csv;charset=utf-8;');
+                showToast('Archivo CSV descargado');
+            }
+
+            // Exportar copia de seguridad JSON
+            function exportJSON() {
+                if (orders.length === 0) {
+                    showToast('No hay pedidos para exportar', 'warning');
+                    return;
+                }
+                const content = JSON.stringify(orders, null, 2);
+                downloadFile(content, `backup-reviews-${getTodayISO()}.json`, 'application/json');
+                showToast('Copia JSON descargada');
+            }
+            // Importar copia JSON
+            function importJSON(e) {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    try {
+                        const parsed = JSON.parse(event.target.result);
+                        if (!Array.isArray(parsed)) throw new Error('Formato inválido');
+                        orders = parsed;
+                        saveOrders();
+                        renderOrders();
+                        showToast(`Importados ${orders.length} pedidos correctamente`);
+                    } catch (err) {
+                        showToast('El archivo JSON no es válido', 'error');
+                    }
+                    els.importJsonInput.value = '';
+                };
+                reader.readAsText(file);
+            }
+
+            function downloadFile(content, filename, mimeType) {
+                const blob = new Blob([content], { type: mimeType });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }
+
+            // Cambio de pestañas
+            function switchTab(tab) {
+                activeTab = tab;
+                if (tab === 'active') {
+                    els.tabActive.classList.add('tab-active');
+                    els.tabActive.classList.remove('text-slate-500', 'dark:text-slate-400');
+                    els.tabArchived.classList.remove('tab-active');
+                    els.tabArchived.classList.add('text-slate-500', 'dark:text-slate-400');
+                } else {
+                    els.tabArchived.classList.add('tab-active');
+                    els.tabArchived.classList.remove('text-slate-500', 'dark:text-slate-400');
+                    els.tabActive.classList.remove('tab-active');
+                    els.tabActive.classList.add('text-slate-500', 'dark:text-slate-400');
+                }
+                renderOrders();
+            }
+
+            // Delegación de eventos en la lista de pedidos
+            function handleListClick(e) {
+                const btn = e.target.closest('button[data-action]');
+                if (!btn) return;
+                const action = btn.dataset.action;
+                const id = btn.dataset.id;
+                const order = orders.find(o => o.id === id);
+                if (!order) return;
+
+                if (action === 'edit') {
+                    openOrderModal(order);
+                } else if (action === 'delete') {
+                    openConfirm(
+                        'Eliminar pedido',
+                        `¿Seguro que quieres eliminar "${order.product}"? Esta acción no se puede deshacer.`,
+                        () => {
+                            orders = orders.filter(o => o.id !== id);
+                            saveOrders();
+                            renderOrders();
+                            showToast('Pedido eliminado', 'info');
+                        }
+                    );
+                } else if (action === 'archive') {
+                    if (!order.paidDate) {
+                        order.paidDate = getTodayISO();
+                    }
+                    order.archived = true;
+                    saveOrders();
+                    renderOrders();
+                    showToast('¡Pedido marcado como pagado y archivado!');
+                } else if (action === 'restore') {
+                    order.archived = false;
+                    saveOrders();
+                    renderOrders();
+                    showToast('Pedido restaurado a Activos', 'info');
+                }
+            }
+
+            function handleListChange(e) {
+                const input = e.target;
+                if (input.dataset.action !== 'quickDate') return;
+                const id = input.dataset.id;
+                const field = input.dataset.field;
+                const order = orders.find(o => o.id === id);
+                if (!order) return;
+                order[field] = input.value;
+                saveOrders();
+                renderOrders();
+                showToast('Fecha actualizada');
+            }
+
+            // Inicialización y listeners
+            function init() {
+                initTheme();
+                loadOrders();
+                renderOrders();
+
+                els.themeToggleBtn.addEventListener('click', toggleTheme);
+                els.newOrderBtn.addEventListener('click', () => openOrderModal());
+                els.closeModalBtn.addEventListener('click', closeOrderModal);
+                els.cancelModalBtn.addEventListener('click', closeOrderModal);
+                els.orderForm.addEventListener('submit', handleFormSubmit);
+
+                els.orderModal.addEventListener('click', (e) => {
+                    if (e.target === els.orderModal) closeOrderModal();
+                });
+
+                els.confirmCancelBtn.addEventListener('click', closeConfirm);
+                els.confirmOkBtn.addEventListener('click', () => {
+                    if (typeof confirmCallback === 'function') confirmCallback();
+                    closeConfirm();
+                });
+                els.confirmModal.addEventListener('click', (e) => {
+                    if (e.target === els.confirmModal) closeConfirm();
+                });
+
+                els.tabActive.addEventListener('click', () => switchTab('active'));
+                els.tabArchived.addEventListener('click', () => switchTab('archived'));
+
+                els.searchInput.addEventListener('input', renderOrders);
+                els.sortSelect.addEventListener('change', renderOrders);
+
+                els.ordersList.addEventListener('click', handleListClick);
+                els.ordersList.addEventListener('change', handleListChange);
+
+                els.exportCsvBtn.addEventListener('click', exportCSV);
+                els.exportJsonBtn.addEventListener('click', exportJSON);
+                els.importJsonInput.addEventListener('change', importJSON);
+            }
+
+            document.addEventListener('DOMContentLoaded', init);
+        })();
+    </script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./service-worker.js').catch((error) => {
+                    console.warn('No se pudo registrar el modo de aplicación:', error);
+                });
+            });
+        }
+    </script>
+</body>
+</html>
