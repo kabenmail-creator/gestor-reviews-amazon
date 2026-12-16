@@ -1,0 +1,20 @@
+{
+  "name": "Gestor de Pedidos y Reviews de Amazon",
+  "short_name": "Gestor Reviews",
+  "description": "Gestor personal de pedidos y reviews.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f8fafc",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
