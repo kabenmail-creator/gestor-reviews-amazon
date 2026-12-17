@@ -565,6 +565,24 @@
                 }
             }
 
+            function safeTelegramUrl(value) {
+                if (!value) return '';
+                try {
+                    const url = new URL(String(value).trim());
+                    if (url.protocol !== 'https:' || !['t.me', 'www.t.me', 'telegram.me', 'www.telegram.me'].includes(url.hostname.toLowerCase())) return '';
+                    return url.href;
+                } catch (e) { return ''; }
+            }
+
+            function renderSellerMeta(order) {
+                const botUrl = safeTelegramUrl(order.reviewBot);
+                if (!order.seller && !order.sellerCommission && !botUrl) return '';
+                return '<div class="flex flex-wrap items-center gap-2 pt-1">' +
+                    (order.seller ? '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 text-xs font-semibold">👤 ' + escapeHtml(order.seller) + '</span>' : '') +
+                    (order.sellerCommission ? '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300 text-xs font-semibold">％ Comisión: ' + escapeHtml(order.sellerCommission) + '</span>' : '') +
+                    (botUrl ? '<a href="' + escapeHtml(botUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300 text-xs font-semibold hover:bg-sky-100 dark:hover:bg-sky-900/70 transition-colors">✈ Abrir Bot de Review</a>' : '') + '</div>';
+            }
+
             // Estado de urgencia de la fecha límite de review
             function getUrgencyInfo(order) {
                 if (order.archived) {
@@ -698,7 +716,8 @@
                 if (query) {
                     list = list.filter(o =>
                         (o.product || '').toLowerCase().includes(query) ||
-                        (o.notes || '').toLowerCase().includes(query)
+                        (o.notes || '').toLowerCase().includes(query) ||
+                        (o.seller || '').toLowerCase().includes(query)
                     );
                 }
 
@@ -746,6 +765,7 @@
                                     </div>
                                     <h3 class="text-base font-bold text-slate-900 dark:text-white break-words">${escapeHtml(order.product)}</h3>
                                     ${order.notes ? `<p class="text-xs text-slate-500 dark:text-slate-400 break-words">${escapeHtml(order.notes)}</p>` : ''}
+                                    ${renderSellerMeta(order)}
                                 </div>
 
                                 <div class="flex sm:flex-col items-center sm:items-end justify-between gap-1 shrink-0">
@@ -915,6 +935,9 @@
                     els.sentDateInput.value = order.sentDate || '';
                     els.paidDateInput.value = order.paidDate || '';
                     els.notesInput.value = order.notes || '';
+                    els.sellerInput.value = order.seller || '';
+                    els.sellerCommissionInput.value = order.sellerCommission || '';
+                    els.reviewBotInput.value = order.reviewBot || '';
                 } else {
                     const today = getTodayISO();
                     els.modalTitle.textContent = 'Nuevo pedido';
@@ -922,6 +945,9 @@
                     els.buyDateInput.value = today;
                     els.reviewDueDateInput.value = addDaysISO(today, 7);
                     els.photoSelect.value = 'Sin foto';
+                    els.sellerInput.value = '';
+                    els.sellerCommissionInput.value = '';
+                    els.reviewBotInput.value = '';
                 }
                 els.orderModal.classList.remove('hidden');
                 els.orderModal.classList.add('flex');
@@ -946,6 +972,9 @@
                     sentDate: els.sentDateInput.value,
                     paidDate: els.paidDateInput.value,
                     notes: els.notesInput.value.trim(),
+                    seller: els.sellerInput.value.trim(),
+                    sellerCommission: els.sellerCommissionInput.value.trim(),
+                    reviewBot: els.reviewBotInput.value.trim(),
                 };
 
                 if (!data.product) {
@@ -990,7 +1019,7 @@
                     showToast('No hay pedidos para exportar', 'warning');
                     return;
                 }
-                const headers = ['Estado', 'Producto', 'Precio (€)', 'Tipo Review', 'Fecha Compra', 'Límite Review', 'Fecha Publicada', 'Fecha Enviada', 'Fecha Pagada', 'Notas'];
+                const headers = ['Estado', 'Producto', 'Precio (€)', 'Tipo Review', 'Fecha Compra', 'Límite Review', 'Fecha Publicada', 'Fecha Enviada', 'Fecha Pagada', 'Vendedor', 'Comisión del vendedor', 'Bot de Review', 'Notas'];
                 const escapeCsv = (val) => `"${String(val || '').replace(/"/g, '""')}"`;
 
                 const rows = orders.map(o => [
@@ -1003,6 +1032,9 @@
                     o.publishedDate || '',
                     o.sentDate || '',
                     o.paidDate || '',
+                    o.seller || '',
+                    o.sellerCommission || '',
+                    o.reviewBot || '',
                     o.notes || ''
                 ].map(escapeCsv).join(';'));
 
